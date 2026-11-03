@@ -83,6 +83,130 @@ local opts = function()
     }
 end
 
+-- Like builtin.lsp_document_symbols, but the innermost symbol enclosing the cursor is listed first.
+local document_symbols = function(kinds)
+    local bufnr = vim.api.nvim_get_current_buf()
+    local winnr = vim.api.nvim_get_current_win()
+    local cursor = vim.api.nvim_win_get_cursor(winnr)
+    local client = vim.lsp.get_clients({ bufnr = bufnr, method = "textDocument/documentSymbol" })[1]
+    if not client then
+        vim.notify("No LSP client supports textDocument/documentSymbol", vim.log.levels.INFO)
+        return
+    end
+
+    local wanted = {}
+    for _, kind in ipairs(kinds) do
+        wanted[kind] = true
+    end
+
+    local params = { textDocument = vim.lsp.util.make_text_document_params(bufnr) }
+    client:request("textDocument/documentSymbol", params, function(err, result)
+        if err then
+            vim.notify(err.message, vim.log.levels.ERROR)
+            return
+        end
+
+        -- Drop method declarations inside interfaces so only the implementations are listed.
+        local SymbolKind = vim.lsp.protocol.SymbolKind
+        local interfaces = {}
+        for _, symbol in ipairs(result or {}) do
+            if symbol.kind == SymbolKind.Interface then
+                interfaces[symbol.name] = true
+            end
+        end
+        local function prune(symbols, in_interface)
+            local kept = {}
+            for _, symbol in ipairs(symbols) do
+                local is_method = symbol.kind == SymbolKind.Method or symbol.kind == SymbolKind.Function
+                local declared_in_interface = in_interface
+                    or (symbol.location and symbol.containerName and interfaces[symbol.containerName])
+                if not (is_method and declared_in_interface) then
+                    if symbol.children then
+                        symbol.children = prune(symbol.children, symbol.kind == SymbolKind.Interface)
+                    end
+                    table.insert(kept, symbol)
+                end
+            end
+            return kept
+        end
+        result = prune(result or {}, false)
+
+        local items = vim.tbl_filter(function(item)
+            return wanted[item.kind:lower()]
+        end, vim.lsp.util.symbols_to_items(result or {}, bufnr, client.offset_encoding))
+        if vim.tbl_isempty(items) then
+            vim.notify("No document symbols found", vim.log.levels.INFO)
+            return
+        end
+
+        table.sort(items, function(a, b)
+            if a.lnum ~= b.lnum then
+                return a.lnum < b.lnum
+            end
+            return a.col < b.col
+        end)
+
+        -- symbols_to_items keeps only the name range (selectionRange) of a DocumentSymbol,
+        -- so find the innermost symbol enclosing the cursor from the full range in the raw result.
+        local row, col = cursor[1] - 1, cursor[2]
+        local contains = function(range)
+            local s, e = range.start, range["end"]
+            local after_start = row > s.line or (row == s.line and col >= s.character)
+            local before_end = row < e.line or (row == e.line and col <= e.character)
+            return after_start and before_end
+        end
+        local enclosing
+        local function walk(symbols)
+            for _, symbol in ipairs(symbols) do
+                local range = symbol.range or (symbol.location and symbol.location.range)
+                if range and contains(range) then
+                    local kind = vim.lsp.protocol.SymbolKind[symbol.kind] or "Unknown"
+                    if wanted[kind:lower()] then
+                        enclosing = { symbol = symbol, kind = kind }
+                    end
+                    walk(symbol.children or {})
+                end
+            end
+        end
+        walk(result or {})
+
+        local current
+        if enclosing then
+            local range = enclosing.symbol.selectionRange or enclosing.symbol.location.range
+            local prefix = string.format("[%s] %s", enclosing.kind, enclosing.symbol.name)
+            for i, item in ipairs(items) do
+                if item.lnum == range.start.line + 1 and vim.startswith(item.text, prefix) then
+                    current = i
+                    break
+                end
+            end
+        end
+        for _, item in ipairs(items) do
+            item.bufnr = bufnr
+        end
+        if current then
+            table.insert(items, 1, table.remove(items, current))
+        end
+
+        local conf = require("telescope.config").values
+        local picker_opts = { bufnr = bufnr, winnr = winnr, path_display = { "hidden" } }
+        require("telescope.pickers").new(picker_opts, {
+            prompt_title = "LSP Document Symbols",
+            finder = require("telescope.finders").new_table({
+                results = items,
+                entry_maker = require("telescope.make_entry").gen_from_lsp_symbols(picker_opts),
+            }),
+            previewer = conf.qflist_previewer(picker_opts),
+            sorter = conf.prefilter_sorter({
+                tag = "symbol_type",
+                sorter = conf.generic_sorter(picker_opts),
+            }),
+            push_cursor_on_edit = true,
+            push_tagstack_on_edit = true,
+        }):find()
+    end, bufnr)
+end
+
 return {
     {
         -- https://github.com/nvim-telescope/telescope.nvim
@@ -138,11 +262,9 @@ return {
             {
                 "<leader>fs",
                 function()
-                    require("telescope.builtin").lsp_document_symbols({
-                        symbols = {
-                            "class", "constructor", "enum", "function", "interface", "module", "method",
-                            "namespace", "package", "property", "struct", "variable", "constant", "object",
-                        },
+                    document_symbols({
+                        "class", "constructor", "enum", "function", "interface", "module", "method",
+                        "namespace", "package", "property", "struct", "variable", "constant", "object",
                     })
                 end,
                 desc = "Fuzzy find buffer symbols"
