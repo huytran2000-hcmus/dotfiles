@@ -31,7 +31,7 @@
         },
         {
             "action": "external_directory",
-            "resource": "~/Documents/repos/vibe-coder/skills/**",
+            "resource": "~/zlp/hope-coder/skills/**",
             "effect": "allow"
         },
         {
