@@ -55,6 +55,15 @@
             "effect": "allow"
         }
     ],
+    "mcp": {
+        "servers": {
+            "zus": {
+                "type": "remote",
+                "url": "https://zus.zalopay.vn/api/mcp",
+                "disabled": false
+            }
+        }
+    },
     "agents": {
         "explore": {
             "disabled": true,
