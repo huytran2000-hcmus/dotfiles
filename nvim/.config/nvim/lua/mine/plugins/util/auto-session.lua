@@ -11,6 +11,12 @@ end
 return {
     "rmagatti/auto-session",
     lazy = false,
+    keys = {
+        { "<leader>ss", "<cmd>AutoSession search<CR>", desc = "Search sessions" },
+        { "<leader>sd", "<cmd>AutoSession delete<CR>", desc = "Delete session" },
+        { "<leader>sS", "<cmd>AutoSession save<CR>", desc = "Save session" },
+        { "<leader>st", "<cmd>AutoSession toggle<CR>", desc = "Toggle autosave" },
+    },
     init = function()
         vim.o.sessionoptions = "blank,buffers,curdir,folds,help,tabpages,winsize,winpos,terminal,localoptions"
     end,

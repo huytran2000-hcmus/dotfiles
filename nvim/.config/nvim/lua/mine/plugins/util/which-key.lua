@@ -22,7 +22,7 @@ return {
             { "<leader>fg", group = "git" },
             { "<leader>m",  group = "marks" },
             { "<leader>q",  group = "quickfix" },
-            { "<leader>s",  group = "wkspace" },
+            { "<leader>s",  group = "session" },
             { "<leader>t",  group = "test" },
             { "<leader>u",  group = "ui toggle" },
             { "<leader>w",  group = "window" },
