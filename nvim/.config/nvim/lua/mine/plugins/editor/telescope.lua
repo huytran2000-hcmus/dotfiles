@@ -255,6 +255,21 @@ return {
                 desc = "Fuzzy find all files (including ignored)"
             },
             {
+                "<leader>ft",
+                function()
+                    require("telescope.builtin").find_files({
+                        prompt_title = "Find Files (no tests)",
+                        find_command = {
+                            "fd", "-t", "f", "-H", "-E", ".git",
+                            "-E", "*_test.go",
+                            "-E", "*Test.java",
+                            "-E", "**/src/test/**",
+                        },
+                    })
+                end,
+                desc = "Fuzzy find files (exclude tests)"
+            },
+            {
                 "<leader>f%",
                 function() require("telescope.builtin").current_buffer_fuzzy_find() end,
                 desc = "Fuzzy find current buffer"
