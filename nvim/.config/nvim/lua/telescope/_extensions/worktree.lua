@@ -59,6 +59,27 @@ local function list_worktrees()
     return worktrees
 end
 
+-- The directory of the current window, which may be a window-local one set
+-- by the BufReadPost `:lcd` autocmd, so it can differ from the global cwd.
+local function current_dir()
+    return normalize(vim.fn.getcwd())
+end
+
+-- Make the global cwd match the current window and drop every window-local
+-- cwd, without firing DirChanged, so auto-session saves and switches from what
+-- is on screen instead of a stale global cwd.
+local function align_global_cwd(dir)
+    local escaped = vim.fn.fnameescape(dir)
+    vim.cmd("noautocmd cd " .. escaped)
+    for _, win in ipairs(vim.api.nvim_list_wins()) do
+        if vim.fn.haslocaldir(win) == 1 then
+            vim.api.nvim_win_call(win, function()
+                vim.cmd("noautocmd cd " .. escaped)
+            end)
+        end
+    end
+end
+
 local function modified_buffers()
     local names = {}
     for _, buf in ipairs(vim.api.nvim_list_bufs()) do
@@ -70,9 +91,61 @@ local function modified_buffers()
     return names
 end
 
+-- The worktree that owns `file`: the longest worktree path it is under, so a
+-- worktree nested inside another one is matched first.
+local function owner(file, worktree_paths)
+    local best
+    for _, wt in ipairs(worktree_paths) do
+        if vim.startswith(file, wt .. "/") and (not best or #wt > #best) then
+            best = wt
+        end
+    end
+    return best
+end
+
+-- A restored session can still hold buffers and window-local cwds from a
+-- sibling worktree (e.g. a file opened from main while in a feature worktree).
+-- Point them at the same file in `path`, or drop them when it does not exist.
+local function retarget(path, worktree_paths)
+    for _, win in ipairs(vim.api.nvim_list_wins()) do
+        if vim.fn.haslocaldir(win) == 1 then
+            local wt = owner(normalize(vim.fn.getcwd(win)) .. "/", worktree_paths)
+            if wt and wt ~= path then
+                vim.api.nvim_win_call(win, function()
+                    vim.cmd("noautocmd cd " .. vim.fn.fnameescape(path))
+                end)
+            end
+        end
+    end
+
+    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+        local name = vim.api.nvim_buf_get_name(buf)
+        if name ~= "" and vim.bo[buf].buftype == "" and not vim.bo[buf].modified then
+            name = normalize(name)
+            local wt = owner(name, worktree_paths)
+            if wt and wt ~= path then
+                local target = path .. name:sub(#wt + 1)
+                local readable = vim.fn.filereadable(target) == 1
+                for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+                    vim.api.nvim_win_call(win, function()
+                        if readable then
+                            vim.cmd.edit(vim.fn.fnameescape(target))
+                        else
+                            vim.cmd.enew()
+                        end
+                    end)
+                end
+                if vim.api.nvim_buf_is_valid(buf) then
+                    pcall(vim.api.nvim_buf_delete, buf, { force = true })
+                end
+            end
+        end
+    end
+end
+
 local function switch(path)
     path = normalize(path)
-    local cwd = normalize(vim.fn.getcwd(-1, -1))
+    local cwd = current_dir()
     if path == cwd then
         notify("Already in " .. vim.fn.fnamemodify(path, ":~"))
         return
@@ -93,6 +166,11 @@ local function switch(path)
         end
     end
 
+    local worktree_paths = vim.tbl_map(function(wt)
+        return wt.path
+    end, list_worktrees() or {})
+
+    align_global_cwd(cwd)
     vim.g.worktree_switching = true
     vim.cmd.cd(vim.fn.fnameescape(path))
     -- auto-session handles DirChanged in a vim.schedule callback; clear the
@@ -100,6 +178,7 @@ local function switch(path)
     vim.schedule(function()
         vim.g.worktree_switching = nil
         vim.g.worktree_reopen_file = nil
+        retarget(path, worktree_paths)
     end)
 end
 
@@ -178,7 +257,7 @@ local function remove(worktree, on_done)
         notify("Refusing to remove the main worktree", vim.log.levels.WARN)
         return
     end
-    if worktree.path == normalize(vim.fn.getcwd(-1, -1)) then
+    if worktree.path == normalize(vim.fn.getcwd(-1, -1)) or worktree.path == current_dir() then
         notify("Switch to another worktree before removing this one", vim.log.levels.WARN)
         return
     end
@@ -227,7 +306,7 @@ worktrees = function(opts)
         return
     end
 
-    local cwd = normalize(vim.fn.getcwd(-1, -1))
+    local cwd = current_dir()
     local displayer = entry_display.create({
         separator = " ",
         items = {
