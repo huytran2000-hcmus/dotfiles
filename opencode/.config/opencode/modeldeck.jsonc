@@ -2,6 +2,22 @@
   "$schema": "https://unpkg.com/opencode-modeldeck/schema.json",
   "activeProfile": "grok-claude",
   "profiles": {
+    "chatgpt": {
+      "agents": {
+        "atlas": { "model": "openai/gpt-6.1-terra", "variant": "medium" },
+        "mimir": { "model": "openai/gpt-6-luna", "variant": "medium" },
+        "minion": { "model": "openai/gpt-6-luna", "variant": "medium" },
+        "oracle": { "model": "openai/gpt-6.1-sol", "variant": "high" },
+        "murph": { "model": "openai/gpt-6.1-sol", "variant": "high" },
+        "heimdall": { "model": "openai/gpt-6-luna", "variant": "high" },
+        "cooper": { "model": "openai/gpt-6-luna", "variant": "high" },
+        "rover": { "model": "openai/gpt-6-luna", "variant": "medium" },
+        "wanderer": { "model": "openai/gpt-6-luna", "variant": "medium" },
+        "log-pattern-finder": { "model": "openai/gpt-6-luna", "variant": "medium" },
+        "epic-finder": { "model": "openai/gpt-6-luna", "variant": "low" },
+        "svc-discover": { "model": "openai/gpt-6-luna", "variant": "low" }
+      }
+    },
     "grok-claude": {
       "agents": {
         "atlas": { "model": "anthropic/claude-opus-5-5", "variant": "medium" },
