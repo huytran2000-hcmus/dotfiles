@@ -31,6 +31,9 @@ Before committing, list the files that will be staged.
 ## OpenCode Models & Presets
 When selecting, configuring, or updating models from the OpenCode provider (`opencode`), always choose free tier models (`opencode/*-free`, such as `opencode/deepseek-v4.1-flash-free`, `opencode/glm-5.3-flash-free`, `opencode/nemotron-3.5-lightning-free`, or `opencode/nemotron-3.5-super-vl-free`) matching the agent's role capability rank. Do not use or configure `opencode-go/*` models; they require a paid OpenCode Go subscription that is not active.
 
+## Neovim Plugin Updates
+When asked to update all Neovim plugins or gitlab.nvim, first synchronize `~/clone-repos/gitlab.nvim` branch `compat/gitlab-13` with `harrisoncramer/gitlab.nvim`'s `main` branch. Follow the fork's `COMPATIBILITY.md`, preserve the GitLab 13 compatibility fixes, and verify the integration. Publish the updated fork before updating the installed plugin and `lazy-lock.json`; rebuild the helper when required. Follow existing test, commit, and push approval rules. Do not merely update from the fork's current remote tip.
+
 ## Testing
 Do not run tests by default.
 Only run tests when I explicitly ask for them, or when verification is essential to avoid leaving the task in an unsafe state. Before running tests in that case, explain why they are needed and ask for permission.
