@@ -1,3 +1,21 @@
+local function jump_diff_hunk(direction)
+    return function()
+        local view = require("diffview.lib").get_current_view()
+        local layout = view and view.cur_layout
+        local win = layout and layout:get_main_win()
+        if not win or not vim.api.nvim_win_is_valid(win.id) or not vim.wo[win.id].diff then
+            return
+        end
+
+        local count = vim.v.count1
+        vim.api.nvim_win_call(win.id, function()
+            vim.cmd.normal({ tostring(count) .. direction .. "c", bang = true })
+            vim.cmd.normal({ "zz", bang = true })
+        end)
+        layout:sync_scroll()
+    end
+end
+
 return {
     "huytran2000-hcmus/gitlab.nvim",
     branch = "compat/gitlab-13",
@@ -8,7 +26,11 @@ return {
             opts = {
                 keymaps = {
                     view = { ["gl"] = false },
-                    file_panel = { ["gl"] = false },
+                    file_panel = {
+                        ["gl"] = false,
+                        { "n", "]c", jump_diff_hunk("]"), { desc = "Next diff hunk (keep file panel focus)" } },
+                        { "n", "[c", jump_diff_hunk("["), { desc = "Previous diff hunk (keep file panel focus)" } },
+                    },
                 },
             },
         },
