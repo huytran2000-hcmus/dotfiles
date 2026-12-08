@@ -279,7 +279,7 @@ return {
                 function()
                     document_symbols({
                         "class", "constructor", "enum", "function", "interface", "module", "method",
-                        "namespace", "package", "property", "struct", "variable", "constant", "object",
+                        "property", "struct", "variable", "constant", "object",
                     })
                 end,
                 desc = "Fuzzy find buffer symbols"
