@@ -83,7 +83,8 @@ local opts = function()
     }
 end
 
--- Like builtin.lsp_document_symbols, but the innermost symbol enclosing the cursor is listed first.
+-- Like builtin.lsp_document_symbols, but the selection starts on the innermost symbol enclosing the cursor.
+-- The list itself stays in file order.
 local document_symbols = function(kinds)
     local bufnr = vim.api.nvim_get_current_buf()
     local winnr = vim.api.nvim_get_current_win()
@@ -184,9 +185,6 @@ local document_symbols = function(kinds)
         for _, item in ipairs(items) do
             item.bufnr = bufnr
         end
-        if current then
-            table.insert(items, 1, table.remove(items, current))
-        end
 
         local conf = require("telescope.config").values
         local picker_opts = { bufnr = bufnr, winnr = winnr, path_display = { "hidden" } }
@@ -201,6 +199,25 @@ local document_symbols = function(kinds)
                 tag = "symbol_type",
                 sorter = conf.generic_sorter(picker_opts),
             }),
+            -- Keep file order. "closest" only uses this index while the prompt is empty;
+            -- typing selects the best match instead of whatever now sits at this index.
+            default_selection_index = current,
+            selection_strategy = "closest",
+            -- The result completor selects this index, then forces the results cursor to
+            -- line 1. set_selection no-ops when that row is already selected, so scroll
+            -- explicitly or a symbol below the fold stays off screen.
+            on_complete = {
+                function(picker)
+                    if not current or picker:_get_prompt() ~= "" then
+                        return
+                    end
+                    local row = picker:get_row(current)
+                    picker:set_selection(row)
+                    if vim.api.nvim_win_is_valid(picker.results_win) then
+                        vim.api.nvim_win_set_cursor(picker.results_win, { row + 1, 0 })
+                    end
+                end,
+            },
             push_cursor_on_edit = true,
             push_tagstack_on_edit = true,
         }):find()
