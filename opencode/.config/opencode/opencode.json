@@ -12,7 +12,14 @@
         "opencode-modeldeck@latest",
         "oh-my-opencode-slim@latest",
         "opencode-antigravity-auth@latest",
-        "context-mode"
+        "context-mode",
+        {
+            "package": "@plannotator/opencode@latest",
+            "options": {
+                "workflow": "plan-agent",
+                "planningAgents": ["plan"]
+            }
+        }
     ],
     "permissions": [
         {

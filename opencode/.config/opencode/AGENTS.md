@@ -34,6 +34,9 @@ When selecting, configuring, or updating models from the OpenCode provider (`ope
 ## Neovim Plugin Updates
 When asked to update all Neovim plugins or gitlab.nvim, first synchronize `~/clone-repos/gitlab.nvim` branch `compat/gitlab-13` with `harrisoncramer/gitlab.nvim`'s `main` branch. Follow the fork's `COMPATIBILITY.md`, preserve the GitLab 13 compatibility fixes, and verify the integration. Publish the updated fork before updating the installed plugin and `lazy-lock.json`; rebuild the helper when required. Follow existing test, commit, and push approval rules. Do not merely update from the fork's current remote tip.
 
+## Plannotator CLI
+`~/.local/bin/plannotator` is a locally patched build (`0.29.26-gitlab13.1`) from the fork at `~/clone-repos/plannotator`. The patch lets MR reviews work on self-hosted GitLab 13. Before updating, reinstalling, or debugging the Plannotator CLI, read that fork's `COMPATIBILITY.md`. An upstream install overwrites the patch, so carry it forward and rebuild the fork instead.
+
 ## Testing
 Do not run tests by default.
 Only run tests when I explicitly ask for them, or when verification is essential to avoid leaving the task in an unsafe state. Before running tests in that case, explain why they are needed and ask for permission.
